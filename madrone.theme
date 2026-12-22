@@ -7,8 +7,11 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Entity\EntityDisplayRepository;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
+use Drupal\date_ap_style\ApStyleDateFormatter;
+use Drupal\node\NodeInterface;
 use Drupal\views\ViewExecutable;
 
 /**
@@ -79,13 +82,26 @@ function madrone_preprocess_node(&$variables) {
   // Ran into an issue when using views with display as content view modes
   // rather than using fields.
   $date = (int) $variables['node']->getCreatedTime();
-  /** @var Drupal\date_ap_style\ApStyleDateFormatter $date_ap */
+
   $date_ap = Drupal::service('date_ap_style.formatter');
+  assert($date_ap instanceof ApStyleDateFormatter);
+
   $variables['date'] = $date_ap->formatTimestamp($date, ['always_display_year' => TRUE]);
 
-  if ($variables['elements']['#view_mode'] === 'full'
-    && !array_key_exists('view', $variables)
-    && ($variables['elements']['_layout_builder'] !== NULL && count($variables['elements']['_layout_builder']) === 1)) {
+  $node = $variables['node'];
+  assert($node instanceof NodeInterface);
+
+  $entity_display_repository = Drupal::service('entity_display.repository');
+  assert($entity_display_repository instanceof EntityDisplayRepository);
+
+  $view_display = $entity_display_repository->getViewDisplay($node->getEntityTypeId(), $node->bundle());
+
+  $layout_builder_enabled = $view_display->getThirdPartySetting('layout_builder', 'enabled', FALSE);
+  $view_mode = $variables['elements']['#view_mode'];
+
+  if ($view_mode === 'full'
+    && !$layout_builder_enabled
+    && !array_key_exists('view', $variables)) {
     if (array_key_exists('class', $variables['attributes'])) {
       array_push($variables['attributes']['class'], 'container', 'mb-2');
     }
